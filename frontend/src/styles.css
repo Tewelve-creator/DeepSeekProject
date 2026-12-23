@@ -13,3 +13,136 @@ body {
   background: #0f1420;
   color: #e6e9f0;
 }
+
+/* ---------- 登录 / 注册 ---------- */
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(1200px 600px at 70% -10%, #1d3a8a33, transparent),
+    #0f1420;
+}
+
+.login-card {
+  width: 380px;
+  padding: 36px 32px 28px;
+  background: #171e2e;
+  border: 1px solid #26304a;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.login-title {
+  font-size: 22px;
+  text-align: center;
+  margin-bottom: 22px;
+  letter-spacing: 1px;
+}
+
+.login-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  background: #10151f;
+  padding: 4px;
+  border-radius: 10px;
+}
+
+.login-tabs .tab {
+  flex: 1;
+  padding: 8px 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #8b96ad;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.login-tabs .tab.active {
+  background: #2563eb;
+  color: #fff;
+}
+
+.field {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.field span {
+  display: block;
+  font-size: 13px;
+  color: #8b96ad;
+  margin-bottom: 6px;
+}
+
+.field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #2a3550;
+  background: #10151f;
+  color: #e6e9f0;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.field input:focus {
+  border-color: #2563eb;
+}
+
+.login-error {
+  color: #f87171;
+  font-size: 13px;
+  margin: 4px 0 10px;
+}
+
+.login-submit {
+  width: 100%;
+  margin-top: 8px;
+  padding: 11px 0;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.login-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.login-hint {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13px;
+  color: #8b96ad;
+}
+
+.login-hint a {
+  color: #60a5fa;
+  text-decoration: none;
+}
+
+.app-placeholder {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-placeholder button {
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: 1px solid #2a3550;
+  background: #171e2e;
+  color: #e6e9f0;
+  cursor: pointer;
+}
