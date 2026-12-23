@@ -1,5 +1,7 @@
 """Pydantic 请求/响应模型。"""
 import re
+from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -38,3 +40,66 @@ class UserOut(BaseModel):
 class TokenOut(BaseModel):
     token: str
     user: UserOut
+
+
+# ---------- 会话管理 ----------
+class SessionCreate(BaseModel):
+    title: str | None = None
+
+    @field_validator("title")
+    @classmethod
+    def check_title(cls, v: str | None) -> str | None:
+        if v is not None and (len(v.strip()) == 0 or len(v) > 100):
+            raise ValueError("会话标题需为 1-100 个字符")
+        return v.strip() if v else v
+
+
+class SessionUpdate(BaseModel):
+    title: str
+
+    @field_validator("title")
+    @classmethod
+    def check_title(cls, v: str) -> str:
+        if len(v.strip()) == 0 or len(v) > 100:
+            raise ValueError("会话标题需为 1-100 个字符")
+        return v.strip()
+
+
+class SessionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class MessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    role: str
+    content: str
+    reasoning: str | None = None
+    created_at: datetime
+
+
+# ---------- 流式对话 ----------
+ModelName = Literal["deepseek-chat", "deepseek-reasoner"]
+
+
+class ChatReq(BaseModel):
+    session_id: int
+    content: str
+    model: ModelName = "deepseek-chat"
+    enable_thinking: bool = True
+    enable_web_search: bool = False
+
+    @field_validator("content")
+    @classmethod
+    def check_content(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("消息内容不能为空")
+        if len(v) > 8000:
+            raise ValueError("消息过长(上限 8000 字符)")
+        return v

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .db import Base, engine, ensure_database
-from .routers import auth_routes
+from .routers import auth_routes, chat_routes, session_routes
 
 
 @asynccontextmanager
@@ -28,6 +28,8 @@ app.add_middleware(
 
 
 app.include_router(auth_routes.router)
+app.include_router(session_routes.router)
+app.include_router(chat_routes.router)
 
 
 @app.get("/api/health")
