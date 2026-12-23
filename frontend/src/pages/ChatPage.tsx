@@ -106,16 +106,20 @@ export default function ChatPage({ onLogout }: { onLogout: () => void }) {
     }
   }
 
+  // 纯函数式更新:不修改 prev 内的对象,避免 StrictMode 双调用导致的 token 重复叠加
   function patchLast(patch: Partial<ChatMessage>, append = false) {
     setMessages((prev) => {
       if (prev.length === 0) return prev;
-      const next = [...prev];
-      const last = next[next.length - 1];
-      if (append && patch.content) last.content = last.content + patch.content;
-      else if (append && patch.reasoning) last.reasoning = (last.reasoning || "") + patch.reasoning;
-      else Object.assign(last, patch);
-      next[next.length - 1] = { ...last };
-      return next;
+      const last = prev[prev.length - 1];
+      let updated: ChatMessage;
+      if (append && patch.content) {
+        updated = { ...last, content: last.content + patch.content };
+      } else if (append && patch.reasoning) {
+        updated = { ...last, reasoning: (last.reasoning ?? "") + patch.reasoning };
+      } else {
+        updated = { ...last, ...patch };
+      }
+      return [...prev.slice(0, -1), updated];
     });
   }
 
