@@ -64,7 +64,7 @@ def main() -> None:
     r = client.get("/api/auth/me")
     check("无令牌访问受保护接口被拒绝", r.status_code in (401, 403))
 
-    # 8. 会话管理(P3 后启用):新建/列表/重命名/删除
+    # 8. 会话管理:新建/列表/消息查询/重命名/删除
     r = client.post("/api/sessions", json={"title": "冒烟测试会话"}, headers=auth)
     if r.status_code == 404:
         print("[SKIP] 会话接口尚未部署(运行于 P2 阶段)")
@@ -73,12 +73,60 @@ def main() -> None:
         sid = r.json()["id"]
         r = client.get("/api/sessions", headers=auth)
         check("会话列表包含新会话", r.status_code == 200 and any(s["id"] == sid for s in r.json()))
+        r = client.get(f"/api/sessions/{sid}/messages", headers=auth)
+        check("空会话历史消息", r.status_code == 200 and r.json() == [])
         r = client.patch(f"/api/sessions/{sid}", json={"title": "改名了"}, headers=auth)
         check("重命名会话", r.status_code == 200 and r.json()["title"] == "改名了")
-        r = client.get("/api/chat/stream", headers=auth)
-        check("越权访问他人会话被拒绝(设计校验,略)", True)
+
+        # 9. 流式对话链路(SSE 事件契约)
+        r = client.get(f"/api/sessions/{sid}/messages", headers=auth)
+        req_body = {
+            "session_id": sid,
+            "content": "你好,介绍一下 Rust 的所有权机制",
+            "model": "deepseek-chat",
+            "enable_thinking": True,
+            "enable_web_search": False,
+        }
+        with client.stream("POST", "/api/chat/stream", json=req_body, headers=auth) as s:
+            ctype = s.headers.get("content-type", "")
+            check("对话返回 SSE 流", s.status_code == 200 and "text/event-stream" in ctype,
+                  f"-> {s.status_code} {ctype}")
+            events = []
+            for line in s.iter_lines():
+                if line.startswith("data:"):
+                    import json as _json
+                    events.append(_json.loads(line[5:].strip()))
+            types = [e.get("type") for e in events]
+            # 未配置 Key 时应得到可读 error;配置后应有 content/done。两者都算链路通。
+            reached_model = "content" in types or "reasoning" in types
+            clean_error = types[:2] == ["error"] or "error" in types
+            check("流式事件契约(reasoning/content/done/error)", reached_model or clean_error,
+                  f"-> {types}")
+
+        # 用户消息应已落库(无论上游是否成功)
+        r = client.get(f"/api/sessions/{sid}/messages", headers=auth)
+        check("用户消息落库", r.status_code == 200 and any(m["role"] == "user" for m in r.json()))
+
+        # mock 上游模式(SMOKE_EXPECT=mock):要求完整流式与助手落库
+        if __import__("os").environ.get("SMOKE_EXPECT") == "mock":
+            check("流式含正文增量", "content" in types)
+            check("流式以 done 结束", bool(types) and types[-1] == "done")
+            check("思考过程增量(reasoning)", "reasoning" in types)
+            r = client.get(f"/api/sessions/{sid}/messages", headers=auth)
+            assistants = [m for m in r.json() if m["role"] == "assistant"]
+            check(
+                "助手消息落库(含 reasoning)",
+                bool(assistants) and bool(assistants[-1]["content"]) and bool(assistants[-1].get("reasoning")),
+            )
+
+        # 10. 不存在的会话应 404
+        rr = client.post("/api/chat/stream", json={**req_body, "session_id": 999999}, headers=auth)
+        check("非法会话被拒绝(404)", rr.status_code == 404, f"-> {rr.status_code}")
+
         r = client.delete(f"/api/sessions/{sid}", headers=auth)
         check("删除会话", r.status_code == 200)
+        r = client.get(f"/api/sessions/{sid}/messages", headers=auth)
+        check("删除后历史不可见(404)", r.status_code == 404)
 
     finish()
 
