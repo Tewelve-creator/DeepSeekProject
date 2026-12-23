@@ -1,0 +1,68 @@
+# DeepSeek 聊天项目 —— 前端 / 后端 / 数据库 三容器编排
+#
+# 一键启动:  docker compose up -d --build
+# 访问地址:  http://localhost:3000
+# 停止:      docker compose down          (加 -v 会清空数据库)
+#
+# 说明:
+#  - 后端容器通过 env_file 读取根目录 .env 获取 DEEPSEEK_API_KEY / JWT_SECRET 等;
+#    数据库连接在下方 environment 中被覆盖为容器网络内的 mysql 服务,
+#    因此 .env 里的 DB_HOST/DB_USER 等主要服务于"本机开发模式",两者互不干扰。
+#  - compose 内置 MySQL 使用独立账号 ds_app,避免依赖你本机 MySQL。
+
+name: deepseek-chat
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ds_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_only_in_container
+      MYSQL_DATABASE: ${DB_NAME:-deepseek_chat}
+      MYSQL_USER: ds_app
+      MYSQL_PASSWORD: ds_app_pass
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uds_app", "-pds_app_pass"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./backend
+    container_name: ds_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: ds_app
+      DB_PASSWORD: ds_app_pass
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: ds_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  mysql_data:
