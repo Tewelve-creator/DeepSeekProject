@@ -23,7 +23,8 @@ def check(name: str, ok: bool, extra: str = "") -> None:
 
 
 def main() -> None:
-    client = httpx.Client(base_url=BASE, timeout=15)
+    # 深度思考首 token 可能较慢,读超时给足
+    client = httpx.Client(base_url=BASE, timeout=httpx.Timeout(20.0, read=120.0))
 
     # 0. 健康检查
     r = client.get("/api/health")
@@ -127,6 +128,58 @@ def main() -> None:
         check("删除会话", r.status_code == 200)
         r = client.get(f"/api/sessions/{sid}/messages", headers=auth)
         check("删除后历史不可见(404)", r.status_code == 404)
+
+    # 11. 真实上游专项(SMOKE_REAL=1):联网搜索 + R1 深度思考
+    if __import__("os").environ.get("SMOKE_REAL") == "1":
+        s = client.post("/api/sessions", json={"title": "真实链路专项"}, headers=auth).json()
+        rid = s["id"]
+
+        with client.stream(
+            "POST",
+            "/api/chat/stream",
+            json={
+                "session_id": rid,
+                "content": "2026年最新的Python稳定版本号是多少?一句话回答。",
+                "model": "deepseek-chat",
+                "enable_thinking": False,
+                "enable_web_search": True,
+            },
+            headers=auth,
+        ) as st:
+            web_types = [
+                __import__("json").loads(l[5:].strip()).get("type")
+                for l in st.iter_lines()
+                if l.startswith("data:") and l[5:].strip()
+            ]
+        check(
+            "联网搜索:检索注入后有正常产出",
+            "content" in web_types and web_types[-1] == "done",
+            f"-> {web_types[:3]}...",
+        )
+
+        with client.stream(
+            "POST",
+            "/api/chat/stream",
+            json={
+                "session_id": rid,
+                "content": "1+1=?",
+                "model": "deepseek-reasoner",
+                "enable_thinking": True,
+                "enable_web_search": False,
+            },
+            headers=auth,
+        ) as st:
+            r_types = [
+                __import__("json").loads(l[5:].strip()).get("type")
+                for l in st.iter_lines()
+                if l.startswith("data:") and l[5:].strip()
+            ]
+        check(
+            "R1 深度思考:含 reasoning 增量且以 done 收尾",
+            "reasoning" in r_types and r_types[-1] == "done",
+            f"-> {set(r_types)}",
+        )
+        client.delete(f"/api/sessions/{rid}", headers=auth)
 
     finish()
 
